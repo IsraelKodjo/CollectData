@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isAuthenticatedRequest } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,14 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const isAuth = await isAuthenticatedRequest(req);
+    if (!isAuth) {
+      return NextResponse.json(
+        { error: "Non autorisé. Accès réservé aux administrateurs." },
+        { status: 401 }
+      );
+    }
+
     const gardener = await prisma.gardener.findUnique({
       where: { id: params.id },
       include: { pesticides: true },
@@ -34,6 +43,14 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
+    const isAuth = await isAuthenticatedRequest(req);
+    if (!isAuth) {
+      return NextResponse.json(
+        { error: "Non autorisé. Accès réservé aux administrateurs." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const updated = await prisma.gardener.update({
       where: { id: params.id },
