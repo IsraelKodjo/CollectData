@@ -1,0 +1,39 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Gardener {
+  id               String       @id @default(cuid())
+  fullName         String
+  phone            String
+  nationalId       String?
+  idCardPhoto      String
+  region           String
+  prefecture       String?
+  commune          String?
+  village          String?
+  cooperative      String?
+  vegetableTypes   String
+  farmArea         String?
+  status           String       @default("EN_ATTENTE")
+  notes            String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  pesticides       Pesticide[]
+}
+
+model Pesticide {
+  id          String   @id @default(cuid())
+  gardenerId  String
+  gardener    Gardener @relation(fields: [gardenerId], references: [id], onDelete: Cascade)
+  name        String
+  photo       String
+  targetPest  String?
+  frequency   String?
+  createdAt   DateTime @default(now())
+}
