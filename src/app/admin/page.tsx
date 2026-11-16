@@ -16,6 +16,7 @@ import {
   LogOut,
   Loader2,
 } from "lucide-react";
+import { REGIONS } from "@/data/togoLocations";
 
 interface Pesticide {
   id: string;
@@ -34,6 +35,7 @@ interface Gardener {
   region: string;
   prefecture?: string;
   commune?: string;
+  canton?: string;
   village?: string;
   cooperative?: string;
   vegetableTypes: string;
@@ -326,11 +328,11 @@ export default function AdminPage() {
               className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none"
             >
               <option value="ALL">Toutes les régions</option>
-              <option value="Maritime">Maritime</option>
-              <option value="Plateaux">Plateaux</option>
-              <option value="Centrale">Centrale</option>
-              <option value="Kara">Kara</option>
-              <option value="Savanes">Savanes</option>
+              {REGIONS.map((r) => (
+                <option key={r.id} value={r.label}>
+                  {r.label}
+                </option>
+              ))}
             </select>
 
             <button
@@ -384,8 +386,13 @@ export default function AdminPage() {
                       <td className="py-2.5 px-3">
                         <span className="font-semibold text-slate-700">{g.region}</span>
                         <p className="text-slate-500">
-                          {[g.prefecture, g.village].filter(Boolean).join(" - ") || "-"}
+                          {[g.prefecture, g.commune].filter(Boolean).join(" - ") || "-"}
                         </p>
+                        {(g.canton || g.village) && (
+                          <p className="text-[11px] text-slate-400">
+                            {[g.canton ? `Canton: ${g.canton}` : null, g.village].filter(Boolean).join(" | ")}
+                          </p>
+                        )}
                         {g.cooperative && (
                           <p className="text-[10px] text-emerald-700">{g.cooperative}</p>
                         )}
@@ -468,7 +475,11 @@ export default function AdminPage() {
                 <div>
                   <span className="text-slate-400 font-semibold">Localisation :</span>
                   <p className="text-slate-800 font-medium">
-                    {selectedGardener.region} - {selectedGardener.prefecture || ""} - {selectedGardener.village || ""}
+                    {selectedGardener.region}
+                    {selectedGardener.prefecture ? ` - ${selectedGardener.prefecture}` : ""}
+                    {selectedGardener.commune ? ` - ${selectedGardener.commune}` : ""}
+                    {selectedGardener.canton ? ` (${selectedGardener.canton})` : ""}
+                    {selectedGardener.village ? ` - ${selectedGardener.village}` : ""}
                   </p>
                 </div>
                 <div>

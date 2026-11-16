@@ -25,6 +25,9 @@ export async function GET(req: NextRequest) {
         { fullName: { contains: search } },
         { phone: { contains: search } },
         { nationalId: { contains: search } },
+        { prefecture: { contains: search } },
+        { commune: { contains: search } },
+        { canton: { contains: search } },
         { village: { contains: search } },
         { cooperative: { contains: search } },
       ];
@@ -34,15 +37,46 @@ export async function GET(req: NextRequest) {
       where.region = region;
     }
 
-    const gardeners = await prisma.gardener.findMany({
-      where,
-      include: {
-        pesticides: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    let gardeners;
+    try {
+      gardeners = await prisma.gardener.findMany({
+        where,
+        include: {
+          pesticides: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+    } catch {
+      if (where.OR) {
+        where.OR = where.OR.filter((item: any) => !("canton" in item));
+      }
+      gardeners = (await prisma.gardener.findMany({
+        where,
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          nationalId: true,
+          idCardPhoto: true,
+          region: true,
+          prefecture: true,
+          commune: true,
+          village: true,
+          cooperative: true,
+          vegetableTypes: true,
+          farmArea: true,
+          status: true,
+          notes: true,
+          createdAt: true,
+          pesticides: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      })) as any[];
+    }
 
     const totalPesticides = gardeners.reduce(
       (acc, g) => acc + g.pesticides.length,

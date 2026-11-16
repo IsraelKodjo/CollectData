@@ -19,14 +19,42 @@ export async function GET(req: NextRequest) {
     const protocol = req.headers.get("x-forwarded-proto") || "http";
     const baseUrl = `${protocol}://${host}`;
 
-    const gardeners = await prisma.gardener.findMany({
-      include: {
-        pesticides: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    let gardeners;
+    try {
+      gardeners = await prisma.gardener.findMany({
+        include: {
+          pesticides: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+    } catch {
+      // Fallback si la colonne canton n'a pas encore été migrée sur la base distante
+      gardeners = (await prisma.gardener.findMany({
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          nationalId: true,
+          idCardPhoto: true,
+          region: true,
+          prefecture: true,
+          commune: true,
+          village: true,
+          cooperative: true,
+          vegetableTypes: true,
+          farmArea: true,
+          status: true,
+          notes: true,
+          createdAt: true,
+          pesticides: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      })) as any[];
+    }
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "Ministère de l'Agriculture";
@@ -36,7 +64,7 @@ export async function GET(req: NextRequest) {
       views: [{ state: "frozen", ySplit: 3 }],
     });
 
-    sheetGardeners.mergeCells("A1:K1");
+    sheetGardeners.mergeCells("A1:Q1");
     const titleCell = sheetGardeners.getCell("A1");
     titleCell.value = "MINISTÈRE DE L'AGRICULTURE | RECENSEMENT DES PRODUCTEURS MARAÎCHERS";
     titleCell.font = { name: "Arial", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
@@ -48,7 +76,7 @@ export async function GET(req: NextRequest) {
     titleCell.alignment = { vertical: "middle", horizontal: "center" };
     sheetGardeners.getRow(1).height = 36;
 
-    sheetGardeners.mergeCells("A2:K2");
+    sheetGardeners.mergeCells("A2:Q2");
     const subtitleCell = sheetGardeners.getCell("A2");
     subtitleCell.value = `Généré le ${new Date().toLocaleDateString("fr-FR")} à ${new Date().toLocaleTimeString("fr-FR")} - Total : ${gardeners.length} producteur(s)`;
     subtitleCell.font = { name: "Arial", size: 10, italic: true, color: { argb: "FF334155" } };
@@ -63,7 +91,9 @@ export async function GET(req: NextRequest) {
       "N° Pièce Identité",
       "Lien Photo CNI",
       "Région",
-      "Préfecture / Commune",
+      "Préfecture",
+      "Commune",
+      "Canton",
       "Village / Site",
       "Coopérative",
       "Légumes Cultivés",
@@ -92,8 +122,8 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    gardeners.forEach((g, idx) => {
-      const pesticidesSummary = g.pesticides.map((p, i) => `${i + 1}. ${p.name}`).join(" | ");
+    gardeners.forEach((g: any, idx: number) => {
+      const pesticidesSummary = g.pesticides?.map((p: any, i: number) => `${i + 1}. ${p.name}`).join(" | ") || "";
       const cniFullUrl = g.idCardPhoto.startsWith("http")
         ? g.idCardPhoto
         : `${baseUrl}${g.idCardPhoto}`;
@@ -106,7 +136,9 @@ export async function GET(req: NextRequest) {
         g.nationalId || "Non renseigné",
         cniFullUrl,
         g.region,
-        [g.prefecture, g.commune].filter(Boolean).join(" / ") || "-",
+        g.prefecture || "-",
+        g.commune || "-",
+        (g as any).canton || "-",
         g.village || "-",
         g.cooperative || "Individuel",
         g.vegetableTypes || "-",
@@ -155,7 +187,9 @@ export async function GET(req: NextRequest) {
       { width: 20 },
       { width: 18 },
       { width: 16 },
-      { width: 24 },
+      { width: 18 },
+      { width: 18 },
+      { width: 18 },
       { width: 20 },
       { width: 22 },
       { width: 28 },
@@ -204,8 +238,8 @@ export async function GET(req: NextRequest) {
     });
 
     let pRowIndex = 0;
-    gardeners.forEach((g) => {
-      g.pesticides.forEach((p) => {
+    gardeners.forEach((g: any) => {
+      g.pesticides?.forEach((p: any) => {
         const photoFullUrl = p.photo.startsWith("http")
           ? p.photo
           : `${baseUrl}${p.photo}`;

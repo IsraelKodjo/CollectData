@@ -16,6 +16,7 @@ model Gardener {
   region           String
   prefecture       String?
   commune          String?
+  canton           String?
   village          String?
   cooperative      String?
   vegetableTypes   String

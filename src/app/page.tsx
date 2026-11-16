@@ -13,6 +13,12 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { compressImage } from "@/lib/imageCompression";
+import {
+  REGIONS,
+  getPrefecturesByRegion,
+  getCommunesByPrefecture,
+  getCantonsByCommune,
+} from "@/data/togoLocations";
 
 interface PesticideItem {
   id: string;
@@ -34,14 +40,6 @@ const VEGETABLES = [
   "Légumes-feuilles (Adémè)",
 ];
 
-const REGIONS = [
-  "Maritime",
-  "Plateaux",
-  "Centrale",
-  "Kara",
-  "Savanes",
-];
-
 export default function RegistrationPage() {
   // Déclarant
   const [fullName, setFullName] = useState("");
@@ -52,14 +50,19 @@ export default function RegistrationPage() {
   const [idCardPreview, setIdCardPreview] = useState<string | null>(null);
 
   // Exploitation
-  const [region, setRegion] = useState("Maritime");
-  const [prefecture, setPrefecture] = useState("");
-  const [commune, setCommune] = useState("");
+  const [regionId, setRegionId] = useState("");
+  const [prefectureId, setPrefectureId] = useState("");
+  const [communeId, setCommuneId] = useState("");
+  const [cantonId, setCantonId] = useState("");
   const [village, setVillage] = useState("");
   const [farmArea, setFarmArea] = useState("");
   const [cooperative, setCooperative] = useState("");
   const [selectedVegs, setSelectedVegs] = useState<string[]>(["Piment (Habanero / Bec d'oiseau)"]);
   const [customVeg, setCustomVeg] = useState("");
+
+  const availablePrefectures = regionId ? getPrefecturesByRegion(regionId) : [];
+  const availableCommunes = prefectureId ? getCommunesByPrefecture(prefectureId) : [];
+  const availableCantons = communeId ? getCantonsByCommune(communeId) : [];
 
   // Pesticides
   const [pesticides, setPesticides] = useState<PesticideItem[]>([
@@ -74,6 +77,10 @@ export default function RegistrationPage() {
     fullName: string;
     phone: string;
     region: string;
+    prefecture?: string;
+    commune?: string;
+    canton?: string;
+    village?: string;
     createdAt: string;
     pesticidesCount: number;
     vegetables: string;
@@ -166,6 +173,22 @@ export default function RegistrationPage() {
       setErrorMessage("La photo de votre pièce d'identité est obligatoire.");
       return;
     }
+    if (!regionId) {
+      setErrorMessage("Veuillez sélectionner votre région.");
+      return;
+    }
+    if (!prefectureId) {
+      setErrorMessage("Veuillez sélectionner votre préfecture.");
+      return;
+    }
+    if (!communeId) {
+      setErrorMessage("Veuillez sélectionner votre commune.");
+      return;
+    }
+    if (!cantonId) {
+      setErrorMessage("Veuillez sélectionner votre canton.");
+      return;
+    }
 
     const filledPesticides = pesticides.filter((p) => p.name.trim() !== "");
     if (filledPesticides.length === 0) {
@@ -185,13 +208,19 @@ export default function RegistrationPage() {
     setIsSubmitting(true);
 
     try {
+      const regionLabel = REGIONS.find((r) => r.id === regionId)?.label || regionId;
+      const prefectureLabel = availablePrefectures.find((p) => p.id === prefectureId)?.label || prefectureId;
+      const communeLabel = availableCommunes.find((c) => c.id === communeId)?.label || communeId;
+      const cantonLabel = availableCantons.find((c) => c.id === cantonId)?.label || cantonId;
+
       const fd = new FormData();
       fd.append("fullName", fullName.trim());
       fd.append("phone", phone.trim());
       fd.append("nationalId", `${idType}: ${nationalId.trim()}`);
-      fd.append("region", region);
-      fd.append("prefecture", prefecture.trim());
-      fd.append("commune", commune.trim());
+      fd.append("region", regionLabel);
+      fd.append("prefecture", prefectureLabel);
+      fd.append("commune", communeLabel);
+      fd.append("canton", cantonLabel);
       fd.append("village", village.trim());
       fd.append("cooperative", cooperative.trim());
       fd.append("farmArea", farmArea.trim());
@@ -219,7 +248,11 @@ export default function RegistrationPage() {
         id: data.gardener.id,
         fullName,
         phone,
-        region,
+        region: regionLabel,
+        prefecture: prefectureLabel,
+        commune: communeLabel,
+        canton: cantonLabel,
+        village: village.trim(),
         createdAt: data.gardener.createdAt,
         pesticidesCount: filledPesticides.length,
         vegetables: selectedVegs.join(", "),
@@ -263,8 +296,15 @@ export default function RegistrationPage() {
               <span className="text-slate-800">{receipt.phone}</span>
             </div>
             <div className="flex justify-between pb-2 border-b border-slate-200">
-              <span className="text-slate-500">Région</span>
-              <span className="text-slate-800">{receipt.region}</span>
+              <span className="text-slate-500">Localisation</span>
+              <span className="text-slate-800 text-right font-medium">
+                {receipt.region} - {receipt.prefecture}
+                <br />
+                <span className="text-[11px] text-slate-600">
+                  {receipt.commune} ({receipt.canton})
+                  {receipt.village ? ` - ${receipt.village}` : ""}
+                </span>
+              </span>
             </div>
             <div className="flex justify-between pt-1">
               <span className="text-slate-500">Pesticides avec photo</span>
@@ -289,6 +329,13 @@ export default function RegistrationPage() {
                 setNationalId("");
                 setIdCardFile(null);
                 setIdCardPreview(null);
+                setRegionId("");
+                setPrefectureId("");
+                setCommuneId("");
+                setCantonId("");
+                setVillage("");
+                setFarmArea("");
+                setCooperative("");
                 setPesticides([
                   { id: "1", name: "", targetPest: "", photoFile: null, photoPreview: null },
                   { id: "2", name: "", targetPest: "", photoFile: null, photoPreview: null },
@@ -471,13 +518,19 @@ export default function RegistrationPage() {
                 </label>
                 <div className="relative">
                   <select
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
+                    value={regionId}
+                    onChange={(e) => {
+                      setRegionId(e.target.value);
+                      setPrefectureId("");
+                      setCommuneId("");
+                      setCantonId("");
+                    }}
                     className="w-full h-11 pl-3 pr-8 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer"
                   >
+                    <option value="">Sélectionnez la région...</option>
                     {REGIONS.map((r) => (
-                      <option key={r} value={r}>
-                        Région {r}
+                      <option key={r.id} value={r.id}>
+                        {r.label}
                       </option>
                     ))}
                   </select>
@@ -487,28 +540,81 @@ export default function RegistrationPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Préfecture
+                  Préfecture <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  placeholder="ex: Zio, Golfe, Vo..."
-                  value={prefecture}
-                  onChange={(e) => setPrefecture(e.target.value)}
-                  className="w-full h-11 px-3.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 transition"
-                />
+                <div className="relative">
+                  <select
+                    value={prefectureId}
+                    disabled={!regionId}
+                    onChange={(e) => {
+                      setPrefectureId(e.target.value);
+                      setCommuneId("");
+                      setCantonId("");
+                    }}
+                    className="w-full h-11 pl-3 pr-8 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    <option value="">
+                      {!regionId ? "Choisissez d'abord la région" : "Sélectionnez la préfecture..."}
+                    </option>
+                    {availablePrefectures.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Commune / Canton
+                  Commune <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  placeholder="ex: Davié, Zio 1..."
-                  value={commune}
-                  onChange={(e) => setCommune(e.target.value)}
-                  className="w-full h-11 px-3.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 transition"
-                />
+                <div className="relative">
+                  <select
+                    value={communeId}
+                    disabled={!prefectureId}
+                    onChange={(e) => {
+                      setCommuneId(e.target.value);
+                      setCantonId("");
+                    }}
+                    className="w-full h-11 pl-3 pr-8 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    <option value="">
+                      {!prefectureId ? "Choisissez d'abord la préfecture" : "Sélectionnez la commune..."}
+                    </option>
+                    {availableCommunes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Canton <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    value={cantonId}
+                    disabled={!communeId}
+                    onChange={(e) => setCantonId(e.target.value)}
+                    className="w-full h-11 pl-3 pr-8 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-600 appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    <option value="">
+                      {!communeId ? "Choisissez d'abord la commune" : "Sélectionnez le canton..."}
+                    </option>
+                    {availableCantons.map((ct) => (
+                      <option key={ct.id} value={ct.id}>
+                        {ct.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
@@ -537,7 +643,7 @@ export default function RegistrationPage() {
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Coopérative / Groupement
                 </label>

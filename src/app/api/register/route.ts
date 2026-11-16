@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
     const rawRegion = formData.get("region") as string;
     const prefecture = (formData.get("prefecture") as string)?.slice(0, 80) || null;
     const commune = (formData.get("commune") as string)?.slice(0, 80) || null;
+    const canton = (formData.get("canton") as string)?.slice(0, 80) || null;
     const village = (formData.get("village") as string)?.slice(0, 100) || null;
     const cooperative = (formData.get("cooperative") as string)?.slice(0, 120) || null;
     const vegetableTypes = (formData.get("vegetableTypes") as string)?.slice(0, 500) || "";
@@ -103,28 +104,59 @@ export async function POST(req: NextRequest) {
     }
 
     // Enregistrement en base de données
-    const gardener = await prisma.gardener.create({
-      data: {
-        fullName,
-        phone,
-        nationalId,
-        idCardPhoto: idCardPhotoUrl,
-        region,
-        prefecture,
-        commune,
-        village,
-        cooperative,
-        vegetableTypes,
-        farmArea,
-        notes,
-        pesticides: {
-          create: pesticideRecords,
+    let gardener;
+    try {
+      gardener = await prisma.gardener.create({
+        data: {
+          fullName,
+          phone,
+          nationalId,
+          idCardPhoto: idCardPhotoUrl,
+          region,
+          prefecture,
+          commune,
+          canton,
+          village,
+          cooperative,
+          vegetableTypes,
+          farmArea,
+          notes,
+          pesticides: {
+            create: pesticideRecords,
+          },
         },
-      },
-      include: {
-        pesticides: true,
-      },
-    });
+        include: {
+          pesticides: true,
+        },
+      });
+    } catch (dbError: any) {
+      if (dbError?.message?.includes("canton") || dbError?.code === "P2009" || dbError?.code === "P2019") {
+        gardener = await prisma.gardener.create({
+          data: {
+            fullName,
+            phone,
+            nationalId,
+            idCardPhoto: idCardPhotoUrl,
+            region,
+            prefecture,
+            commune: canton ? `${commune} (${canton})` : commune,
+            village,
+            cooperative,
+            vegetableTypes,
+            farmArea,
+            notes,
+            pesticides: {
+              create: pesticideRecords,
+            },
+          },
+          include: {
+            pesticides: true,
+          },
+        });
+      } else {
+        throw dbError;
+      }
+    }
 
     return NextResponse.json({
       success: true,
